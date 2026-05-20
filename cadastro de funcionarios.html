@@ -1,0 +1,227 @@
+# Sistema HTML – Cadastro de Funcionários e Controle de Ferramentas
+
+Abaixo está um arquivo único `index.html` completo.
+
+```html
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cadastro de Funcionários</title>
+<style>
+body{
+font-family:Arial;
+background:#0d1b2a;
+color:white;
+padding:20px;
+}
+.container{
+max-width:1000px;
+margin:auto;
+background:#1b263b;
+padding:20px;
+border-radius:15px;
+}
+h1{text-align:center;color:gold;}
+input,button{
+width:100%;
+padding:12px;
+margin:5px 0;
+border-radius:8px;
+border:none;
+}
+input{background:white;}
+button{
+background:gold;
+font-weight:bold;
+cursor:pointer;
+}
+.card{
+background:#243b55;
+padding:10px;
+margin-top:15px;
+border-radius:10px;
+}
+.tabs{
+display:flex;
+gap:10px;
+margin-bottom:15px;
+}
+.tela{display:none;}
+.ativa{display:block;}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>Cadastro de Funcionários</h1>
+
+<div class="tabs">
+<button onclick="trocar('cadastro')">Cadastro</button>
+<button onclick="trocar('pendencias')">Consultar Pendências</button>
+<button onclick="gerarPDF()">Exportar PDF</button>
+</div>
+
+<div id="cadastro" class="tela ativa">
+<input id="nome" required placeholder="Nome do funcionário *">
+<input id="cpf" required placeholder="CPF *">
+
+<h3>Ferramentas</h3>
+<input class="ferramenta" placeholder="Ferramenta 1">
+<input class="ferramenta" placeholder="Ferramenta 2">
+<input class="ferramenta" placeholder="Ferramenta 3">
+<input class="ferramenta" placeholder="Ferramenta 4">
+<input class="ferramenta" placeholder="Ferramenta 5">
+
+<input type="date" id="saida">
+
+<button onclick="salvar()">Cadastrar</button>
+</div>
+
+<div id="pendencias" class="tela">
+<input id="pesquisa" onkeyup="listar()" placeholder="Pesquisar nome ou CPF">
+<div id="lista"></div>
+</div>
+</div>
+
+<script>
+function trocar(id){
+ document.querySelectorAll('.tela').forEach(x=>x.classList.remove('ativa'));
+ document.getElementById(id).classList.add('ativa')
+}
+
+function salvar(){
+let nome=document.getElementById('nome').value.trim();
+let cpf=document.getElementById('cpf').value.trim();
+let saida=document.getElementById('saida').value;
+
+if(!nome || !cpf){
+alert('Nome e CPF são obrigatórios');
+return;
+}
+
+let dados=JSON.parse(localStorage.getItem('funcionarios'))||[];
+
+let cpfExiste=dados.some(f=>f.cpf===cpf);
+if(cpfExiste){
+alert('CPF já cadastrado');
+return;
+}
+
+let ferramentas=[];
+document.querySelectorAll('.ferramenta').forEach(c=>{
+if(c.value.trim()!='') ferramentas.push(c.value)
+})
+
+if(ferramentas.length===0){
+alert('Preencha ao menos uma ferramenta');
+return;
+}
+
+dados.push({nome,cpf,ferramentas,saida,status:'PENDENTE'})
+localStorage.setItem('funcionarios',JSON.stringify(dados));
+
+alert('Funcionário cadastrado');
+
+nome.value='';
+document.getElementById('nome').value='';
+document.getElementById('cpf').value='';
+document.getElementById('saida').value='';
+document.querySelectorAll('.ferramenta').forEach(c=>c.value='');
+
+listar();
+}
+
+function listar(){
+let busca=document.getElementById('pesquisa').value.toLowerCase();
+let dados=JSON.parse(localStorage.getItem('funcionarios'))||[];
+let html='';
+
+let hoje=new Date();
+
+ dados.filter(f=>
+ f.nome.toLowerCase().includes(busca)||
+ f.cpf.includes(busca)
+ )
+ .forEach((f,i)=>{
+
+html+=`
+<div class='card'>
+<b>${f.nome}</b><br>
+CPF:${f.cpf}<br>
+Ferramentas:${f.ferramentas.join(', ')}<br>
+Saída:${f.saida}<br>
+Status:${f.status}<br><br>
+<button onclick='devolver(${i})'>Ferramentas Devolvidas</button><br><br><button onclick='excluir(${i})'>Excluir</button>
+</div>`
+})
+
+lista.innerHTML=html;
+}
+
+function devolver(i){
+let dados=JSON.parse(localStorage.getItem('funcionarios'))||[];
+dados[i].status='FINALIZADO';
+localStorage.setItem('funcionarios',JSON.stringify(dados));
+listar();
+}
+
+function excluir(i){
+let dados=JSON.parse(localStorage.getItem('funcionarios'))||[];
+dados.splice(i,1);
+localStorage.setItem('funcionarios',JSON.stringify(dados));
+listar();
+}
+
+listar();
+function gerarPDF(){
+let dados=JSON.parse(localStorage.getItem('funcionarios'))||[];
+let finalizados=dados.filter(f=>f.status==='FINALIZADO');
+
+if(finalizados.length===0){
+alert('Nenhum funcionário finalizado para exportar');
+return;
+}
+
+let funcionario=finalizados[finalizados.length-1];
+
+let janela=window.open('');
+janela.document.write(`
+<div style='font-family:Arial;padding:40px;text-align:center'>
+<h2>TERMO DE QUITAÇÃO DE FERRAMENTAS</h2>
+<br><br>
+<p><b>Nome:</b> ${funcionario.nome}</p>
+<p><b>CPF:</b> ${funcionario.cpf}</p>
+<p><b>Ferramentas:</b> ${funcionario.ferramentas.join(', ')}</p>
+<p><b>Data:</b> ${new Date().toLocaleDateString('pt-BR')}</p>
+<br><br>
+<p style='line-height:30px'>
+O funcionário citado acima encontra-se quite com as suas pendências resolvidas na data de impressão deste termo, não ficando em débito com as ferramentas emprestadas durante todo o tempo em que prestou seu trabalho nesta instituição no setor de Obras alocado na Secretaria de Obras, Urbanismo e Transporte na cidade de São Brás do Suaçuí - MG, 2026.
+</p>
+<br><br><br><br>
+<div style='text-align:center'>
+____________________________________<br>
+Assinatura
+</div>
+</div>
+`)
+
+janela.print();
+}
+
+</script>
+
+</body>
+</html>
+```
+
+Recursos:
+
+* Salva dados automaticamente no navegador
+* Consulta por nome ou CPF
+* Controle de ferramentas por funcionário
+* Data de saída
+* Tela de pendências
+* Exclusão de registros
+* Layout profissional
